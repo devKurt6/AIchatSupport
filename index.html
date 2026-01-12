@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Pizza AI Chatbot</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f4;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* ---------------- Floating Chat Button ---------------- */
+    #chat-toggle {
+      position: fixed;
+      bottom: 20px;
+      right: 20px; /* Right side */
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: #d32f2f;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      font-size: 28px;
+      z-index: 1000;
+      transition: transform 0.3s;
+    }
+
+    /* ---------------- Chat Container ---------------- */
+    #chat-container {
+      position: fixed;
+      bottom: 90px;
+      right: 20px; /* Right side */
+      width: 360px;
+      max-height: 500px;
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: scale(0);
+      transform-origin: bottom right; /* expand from icon */
+      transition: transform 0.3s ease;
+      z-index: 999;
+    }
+
+    #chat-container.active {
+      transform: scale(1);
+    }
+
+    .chat-header {
+      background: #d32f2f;
+      color: #fff;
+      padding: 12px;
+      font-weight: bold;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chat-header .close-btn {
+      cursor: pointer;
+      font-size: 18px;
+    }
+
+    .chat-box {
+      padding: 10px;
+      height: 350px;
+      overflow-y: auto;
+      border-bottom: 1px solid #ddd;
+      background: #f9f9f9;
+      flex: 1;
+    }
+
+    .message {
+      margin: 8px 0;
+      max-width: 80%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .user {
+      background: #1976d2;
+      color: #fff;
+      align-self: flex-end;
+    }
+
+    .bot {
+      background: #eeeeee;
+      color: #000;
+      align-self: flex-start;
+    }
+
+    .chat-input {
+      display: flex;
+      padding: 10px;
+      gap: 6px;
+      background: #fff;
+    }
+
+    .chat-input input {
+      flex: 1;
+      padding: 8px;
+      font-size: 14px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+
+    .chat-input button {
+      padding: 8px 12px;
+      background: #1976d2;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Floating Chat Icon -->
+<div id="chat-toggle">💬</div>
+
+<!-- Chat Widget -->
+<div id="chat-container">
+  <div class="chat-header">
+    🍕 Pizza AI
+    <span class="close-btn">×</span>
+  </div>
+  <div class="chat-box" id="chatBox"></div>
+  <div class="chat-input">
+    <input id="msg" placeholder="Ask something..." onkeydown="handleEnter(event)" />
+    <button onclick="sendMessage()">Send</button>
+  </div>
+</div>
+
+<script>
+  // ---------------- Session ----------------
+  function generateSessionId() {
+    if (window.crypto && crypto.randomUUID) {
+      return crypto.randomUUID();
+    }
+    return 'session-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+  }
+
+  const sessionId = localStorage.getItem("session_id") || generateSessionId();
+  localStorage.setItem("session_id", sessionId);
+
+  const chatBox = document.getElementById("chatBox");
+  const chatContainer = document.getElementById("chat-container");
+  const chatToggle = document.getElementById("chat-toggle");
+  const closeBtn = document.querySelector(".close-btn");
+
+  // ---------------- Toggle Chat ----------------
+  chatToggle.addEventListener("click", () => {
+    chatContainer.classList.toggle("active");
+  });
+
+  closeBtn.addEventListener("click", () => {
+    chatContainer.classList.remove("active");
+  });
+
+  // ---------------- Messages ----------------
+  function addMessage(text, sender) {
+    const msgDiv = document.createElement("div");
+    msgDiv.classList.add("message", sender);
+    msgDiv.innerText = text;
+    chatBox.appendChild(msgDiv);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  async function sendMessage() {
+    const input = document.getElementById("msg");
+    const message = input.value.trim();
+    if (!message) return;
+
+    addMessage(message, "user");
+    input.value = "";
+
+    addMessage("Typing...", "bot");
+    const typingMsg = chatBox.lastChild;
+
+    try {
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: sessionId,
+          question: message
+        })
+      });
+
+      const data = await res.json();
+      typingMsg.innerText = data.answer;
+
+    } catch (err) {
+      typingMsg.innerText = "Error connecting to server.";
+    }
+  }
+
+  function handleEnter(event) {
+    if (event.key === "Enter") {
+      sendMessage();
+    }
+  }
+</script>
+
+</body>
+</html>
